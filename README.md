@@ -8,11 +8,21 @@ Off-the-shelf embedding models are trained on general web text, so they often mi
   <img alt="LlamaIndex" src="https://img.shields.io/badge/LlamaIndex-chunking%20%26%20data-6E44FF">
   <img alt="Google Vision" src="https://img.shields.io/badge/Google%20Vision-OCR-4285F4?logo=googlecloud&logoColor=white">
   <img alt="Hugging Face" src="https://img.shields.io/badge/Hugging%20Face-models-FFD21E?logo=huggingface&logoColor=black">
+  <a href="https://github.com/AreebAhmad-02/Embedding-Models-Finetuning/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AreebAhmad-02/Embedding-Models-Finetuning/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
-## Results
+[Results](#-results) · [Architecture](#️-architecture) · [Quickstart](#-quickstart) · [Models](#-published-models) · [Structure](#-repository-structure)
 
-Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic question–passage pairs, evaluated on a held-out set of 103 questions over 52 unseen passages:
+## ✨ Highlights
+
+- **End-to-end pipeline:** OCR of scanned PDFs, cleaning, chunking, synthetic data generation, fine-tuning and evaluation.
+- **No hand-labelled data:** an LLM writes the training and evaluation examples.
+- **One YAML file per experiment:** four training objectives run through the same trainer.
+- **Before-and-after evaluation:** every training run scores the base model first, then the fine-tuned one.
+
+## 📊 Results
+
+Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic question–passage pairs, evaluated on a held-out set of 103 questions over 52 held-out passages. These figures are the ones recorded in the [training notebook](notebooks/Fine_tuning_Embedding_Models.ipynb):
 
 | Metric | Before fine-tuning | After fine-tuning | Change |
 |---|---|---|---|
@@ -24,22 +34,9 @@ Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic ques
 
 The biggest gain is at rank 1: the right passage comes first more often, which matters most when only the top few results are passed to an LLM.
 
-## How it works
+## 🏗️ Architecture
 
-```mermaid
-flowchart LR
-    A[Scanned PDFs<br/>tax & legal documents] --> B[OCR<br/>Google Cloud Vision<br/>async, 100-page batches]
-    B --> C[Cleaning<br/>drop number-only lines<br/>left by OCR]
-    C --> D[Chunking<br/>LlamaIndex sentence splitter]
-    D --> E[Train / validation<br/>passage split]
-    E --> F[Synthetic data<br/>Zephyr-7B, 4-bit]
-    F --> G1[Question → passage pairs]
-    F --> G2[Anchor → positive pairs<br/>with similarity scores]
-    G1 --> H[Fine-tune embedding models<br/>Sentence Transformers]
-    G2 --> H
-    H --> I[Evaluate on held-out passages<br/>Accuracy@k, MRR, NDCG]
-    I --> J[Publish to Hugging Face]
-```
+![Pipeline architecture: data preparation, synthetic data generation, fine-tuning and evaluation](assets/architecture.png)
 
 ### 1. OCR of scanned documents
 
@@ -60,11 +57,19 @@ Training and evaluation questions come from **different passages**, so the evalu
 |---|---|---|---|
 | **Multiple Negatives Ranking Loss** | [`BAAI/bge-small-en`](https://huggingface.co/BAAI/bge-small-en) | Question → passage pairs; other passages in the batch act as negatives | Clear retrieval gains (table above) |
 | **CoSENT** and **AnglE** | [`BAAI/bge-large-en-v1.5`](https://huggingface.co/BAAI/bge-large-en-v1.5) | Pairs with graded similarity scores | Did not improve similarity correlation on this small set; the LLM-generated scores were likely too noisy |
-| **GISTEmbed** | [`microsoft/mpnet-base`](https://huggingface.co/microsoft/mpnet-base), guided by [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | Anchor → positive pairs; a guide model filters false negatives | Trained and published for comparison |
+| **GISTEmbed** | [`microsoft/mpnet-base`](https://huggingface.co/microsoft/mpnet-base), guided by [`BAAI/bge-base-en-v1.5`](https://huggingface.co/BAAI/bge-base-en-v1.5) | Anchor → positive pairs (the question–passage pairs); a guide model filters false negatives | Exploratory; see the note below |
 
-The comparison suggests that, with a few hundred synthetic examples, **contrastive training on question–passage pairs is the most reliable choice**: it needs no similarity labels, so it is not limited by how well the LLM can score similarity.
+> [!NOTE]
+> Treat this comparison as exploratory. Only the Multiple Negatives Ranking result has a before-and-after retrieval evaluation recorded in the notebook.
+> - **CoSENT and AnglE:** in the notebook, the AnglE loss replaces the CoSENT loss before the training cell, and both uploads use the same model object. The two published models may not reflect two separate training runs.
+> - **GISTEmbed:** the saved output of the training cell is a GPU out-of-memory error.
+> - **Scored pairs:** many evaluation passages share some text with training passages.
+>
+> The configs in [`configs/train/`](configs/train/) run each objective as a separate experiment.
 
-## Published models
+On this data, **training on question–passage pairs is the practical starting point**: it needs no similarity labels, so it is not limited by how well the LLM can score similarity.
+
+## 🤗 Published models
 
 - [Areeb-02/bge-small-en-MultiplrRankingLoss-Tax-dataset](https://huggingface.co/Areeb-02/bge-small-en-MultiplrRankingLoss-Tax-dataset): the best-performing model above
 - [Areeb-02/bge-large-en-v1.5-AngleLoss-25-Epochs](https://huggingface.co/Areeb-02/bge-large-en-v1.5-AngleLoss-25-Epochs)
@@ -83,7 +88,7 @@ query = model.encode("What is the tax rate for gross receipts between $1M and $2
 passages = model.encode(["...", "..."])
 ```
 
-## Quickstart
+## 🚀 Quickstart
 
 Python 3.10 or newer. Run all commands from the repository root.
 
@@ -147,7 +152,7 @@ pytest
 
 CI runs both on every push to `main` and on pull requests. `make install`, `make test`, `make train` and `make evaluate` are shortcuts.
 
-## Repository structure
+## 📁 Repository structure
 
 ```
 ├── src/embedding_finetuning/
@@ -160,6 +165,7 @@ CI runs both on every push to `main` and on pull requests. `make install`, `make
 ├── scripts/                 # Command line entry points
 ├── configs/                 # One YAML per experiment, plus chunking settings
 ├── tests/
+├── assets/                  # README images
 ├── notebooks/               # Original Colab experiments, with their recorded outputs
 └── data/
     ├── raw/                 # Source PDFs
@@ -169,10 +175,10 @@ CI runs both on every push to `main` and on pull requests. `make install`, `make
         └── scored_pairs/    # Anchor → positive pairs with scores (train / eval)
 ```
 
-## Notebooks
+## 📓 Notebooks
 
 The original experiments are in [`notebooks/`](notebooks/) and were written for **Google Colab**. They are kept as a record of how the published results were produced. Their code still uses the original Colab paths (`/content/...`). The package in `src/` is the maintained version of the pipeline.
 
-## Author
+## 👤 Author
 
 **Areeb Ahmad Chaudhry**: [website](https://areebahmad-02.github.io) · [Google Scholar](https://scholar.google.com/citations?user=gaDnnFwAAAAJ) · [GitHub](https://github.com/AreebAhmad-02)
