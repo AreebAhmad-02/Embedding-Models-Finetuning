@@ -1,0 +1,22 @@
+# GISTEmbed: a guide model filters out false negatives within each batch.
+run_name: mpnet_gist
+model:
+  name: microsoft/mpnet-base
+  guide_name: BAAI/bge-base-en-v1.5
+data:
+  train_path: data/synthetic/qa_pairs/trained_synthetic_qa_dataset.json
+  train_format: qa_pairs
+  eval:
+    retrieval: data/synthetic/qa_pairs/eval_synthetic_qa_dataset.json
+    mse: data/synthetic/scored_pairs/eval_dataset_anchor-positive-similarity.json
+loss:
+  name: gist
+training:
+  epochs: 1
+  batch_size: 16  # lower this if the GPU runs out of memory
+  learning_rate: 0.00005
+  warmup_ratio: 0.1
+  fp16: true
+  seed: 42
+hub:
+  repo_id: null

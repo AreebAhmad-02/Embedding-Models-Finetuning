@@ -1,0 +1,11 @@
+chunk_size: 524
+chunk_overlap: 20
+train_files:
+  - data/processed/batch1preprocessed_file.txt
+  - data/processed/batch2preprocessed_file.txt
+# eval_files holds out whole documents. Leave it empty to hold out eval_fraction of passages.
+eval_files:
+  - data/processed/preprocessed_file.txt
+eval_fraction: 0.2
+seed: 42
+output_dir: outputs/data/chunks

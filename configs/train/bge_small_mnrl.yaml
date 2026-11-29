@@ -1,0 +1,20 @@
+# Best model in this project. Follows the notebook's model.fit settings.
+run_name: bge_small_mnrl
+model:
+  name: BAAI/bge-small-en
+data:
+  train_path: data/synthetic/qa_pairs/trained_synthetic_qa_dataset.json
+  train_format: qa_pairs
+  eval:
+    retrieval: data/synthetic/qa_pairs/eval_synthetic_qa_dataset.json
+loss:
+  name: mnrl
+training:
+  epochs: 10
+  batch_size: 10
+  learning_rate: 0.00002
+  weight_decay: 0.01
+  warmup_ratio: 1.0  # the notebook warmed up over every training step
+  seed: 42
+hub:
+  repo_id: null

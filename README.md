@@ -43,7 +43,7 @@ flowchart LR
 
 ### 1. OCR of scanned documents
 
-The source PDFs are scanned images, so the text first has to be read. `OCR_of_Scanned_PDF_Using_Google_VIsion_API_and_Preprocessing.ipynb` sends the PDFs from Google Cloud Storage to the **Google Cloud Vision** API asynchronously in 100-page batches, collects the JSON results batch by batch, and removes the number-only lines that the legal documents' line numbering leaves in the OCR output, before saving clean text (`data after preprocessing/`).
+The source PDFs are scanned images, so the text first has to be read. The OCR step ([`data/ocr.py`](src/embedding_finetuning/data/ocr.py)) sends the PDFs from Google Cloud Storage to the **Google Cloud Vision** API asynchronously in 100-page batches, collects the JSON results batch by batch, and removes the number-only lines that the legal documents' line numbering leaves in the OCR output, before saving clean text (`data/processed/`).
 
 ### 2. Synthetic training data
 
@@ -83,22 +83,95 @@ query = model.encode("What is the tax rate for gross receipts between $1M and $2
 passages = model.encode(["...", "..."])
 ```
 
+## Quickstart
+
+Python 3.10 or newer. Run all commands from the repository root.
+
+```bash
+pip install -e ".[train,dev]"
+
+# Fine-tune the best model: evaluates the baseline, trains, then evaluates again
+python scripts/train.py --config configs/train/bge_small_mnrl.yaml
+
+# Compare any models on the held-out questions
+python scripts/evaluate.py --model BAAI/bge-small-en --model outputs/bge_small_mnrl/model
+```
+
+Each run writes to `outputs/<run_name>/`: the resolved `config.json`, `metrics_baseline.json`, `metrics_finetuned.json`, `report.md` and the final `model/`. The final model is the one from the last training step, so the evaluation set is never used to pick a checkpoint.
+
+Override any setting without editing the YAML:
+
+```bash
+python scripts/train.py --config configs/train/bge_small_mnrl.yaml --set training.epochs=3
+```
+
+To publish a model, run `huggingface-cli login`, then add `--set hub.repo_id=<user>/<model-name>`. Nothing is uploaded unless `hub.repo_id` is set.
+
+| Config | Loss | Base model |
+|---|---|---|
+| [`bge_small_mnrl.yaml`](configs/train/bge_small_mnrl.yaml) | Multiple Negatives Ranking | `BAAI/bge-small-en` |
+| [`bge_large_cosent.yaml`](configs/train/bge_large_cosent.yaml) | CoSENT | `BAAI/bge-large-en-v1.5` |
+| [`bge_large_angle.yaml`](configs/train/bge_large_angle.yaml) | AnglE | `BAAI/bge-large-en-v1.5` |
+| [`mpnet_gist.yaml`](configs/train/mpnet_gist.yaml) | GISTEmbed | `microsoft/mpnet-base` |
+
+The `bge-large` and GISTEmbed configs need a GPU.
+
+### Rebuilding the data
+
+The datasets are committed, so these steps are only needed for new documents. Their output goes to `outputs/data/` and does not overwrite the committed files.
+
+```bash
+pip install -e ".[ocr,chunk,synthetic]"
+
+# 1. OCR (needs GOOGLE_APPLICATION_CREDENTIALS and a Cloud Storage bucket)
+python scripts/ocr.py --source gs://BUCKET/doc.pdf --destination gs://BUCKET/ocr/doc/ --output-dir outputs/data/ocr/doc
+
+# 2. Remove number-only lines
+python scripts/preprocess.py outputs/data/ocr/doc/batch0.txt --output-dir outputs/data/clean
+
+# 3. Chunk into train and eval passages (inputs are set in the YAML)
+python scripts/chunk.py --config configs/data/chunking.yaml
+
+# 4. Generate synthetic questions (needs a GPU); use --task scored_pairs for scored pairs
+python scripts/generate_synthetic.py --task qa --corpus outputs/data/chunks/train_corpus.json --output outputs/data/synthetic/train_qa.json
+```
+
+LLM output is sampled, so regenerated data will differ from the committed datasets.
+
+### Development
+
+```bash
+ruff check src scripts tests
+pytest
+```
+
+CI runs both on every push to `main` and on pull requests. `make install`, `make test`, `make train` and `make evaluate` are shortcuts.
+
 ## Repository structure
 
 ```
-├── OCR_of_Scanned_PDF_Using_Google_VIsion_API_and_Preprocessing.ipynb  # OCR + cleaning + chunking
-├── Fine_tuning_Embedding_Models.ipynb       # Synthetic data, training with all four losses, evaluation
-├── Another_copy_of_Fine_tuning_Embedding_Models.ipynb  # Earlier version of the experiments
-├── data/                                    # Source PDFs
-├── data after preprocessing/                # OCR output, cleaned text
-└── synthetic data/
-    ├── qa-embedding pair/                   # Question → passage pairs (train / eval)
-    └── anchor-positive-similarity score/    # Scored pairs (train / eval)
+├── src/embedding_finetuning/
+│   ├── config.py            # Typed YAML config with validation
+│   ├── data/                # OCR, cleaning, chunking, synthetic generation, schemas, loaders
+│   ├── models/losses.py     # Loss registry: MNRL, CoSENT, AnglE, GISTEmbed
+│   ├── training/trainer.py  # Baseline eval → train → final eval → save
+│   ├── evaluation/          # Retrieval, similarity and MSE evaluators, comparison report
+│   └── utils/
+├── scripts/                 # Command line entry points
+├── configs/                 # One YAML per experiment, plus chunking settings
+├── tests/
+├── notebooks/               # Original Colab experiments, with their recorded outputs
+└── data/
+    ├── raw/                 # Source PDFs
+    ├── processed/           # OCR output and cleaned text
+    └── synthetic/
+        ├── qa_pairs/        # Question → passage pairs (train / eval)
+        └── scored_pairs/    # Anchor → positive pairs with scores (train / eval)
 ```
 
-## Running the notebooks
+## Notebooks
 
-The notebooks are designed for **Google Colab** (each has an "Open in Colab" badge). The OCR notebook needs a Google Cloud project with the Vision API enabled and a Cloud Storage bucket; the fine-tuning notebook needs a GPU runtime for Zephyr-7B and a Hugging Face token to publish models.
+The original experiments are in [`notebooks/`](notebooks/) and were written for **Google Colab**. They are kept as a record of how the published results were produced. Their code still uses the original Colab paths (`/content/...`). The package in `src/` is the maintained version of the pipeline.
 
 ## Author
 
