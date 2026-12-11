@@ -1,0 +1,22 @@
+# For scripts/train_curve.py: a long schedule so the learning rate stays high while the run
+# records training-set and held-out scores each epoch (and optionally stops at a target).
+run_name: bge_small_mnrl_curve
+model:
+  name: BAAI/bge-small-en
+data:
+  train_path: data/synthetic/qa_pairs/trained_synthetic_qa_dataset.json
+  train_format: qa_pairs
+  eval:
+    retrieval: data/synthetic/qa_pairs/eval_synthetic_qa_dataset.json
+loss:
+  name: mnrl
+training:
+  epochs: 40
+  batch_size: 32
+  learning_rate: 0.00005
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  batch_sampler: no_duplicates
+  seed: 42
+hub:
+  repo_id: null

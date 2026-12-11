@@ -22,6 +22,8 @@ Off-the-shelf embedding models are trained on general web text, so they often mi
 
 ## 📊 Results
 
+### Retrieval
+
 Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic question–passage pairs, evaluated on a held-out set of 103 questions over 52 held-out passages. These figures are the ones recorded in the [training notebook](notebooks/Fine_tuning_Embedding_Models.ipynb):
 
 | Metric | Before fine-tuning | After fine-tuning | Change |
@@ -34,6 +36,28 @@ Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic ques
 | NDCG@10 | 0.760 | **0.783** | +0.022 |
 
 The biggest gain is at rank 1: the right passage comes first more often, which matters most when only the top few results are passed to an LLM.
+
+### Retrieval with reranker
+
+Re-ordering the fine-tuned model's top 10 results with a pre-trained cross-encoder (not trained on this data) raises rank-1 accuracy on the same held-out questions. These are scores of the two-stage pipeline (embedding model + reranker), not of the embedding model alone.
+
+| Metric | Fine-tuned model only | + `bge-reranker-base` | + `bge-reranker-large` |
+|---|---|---|---|
+| Accuracy@1 | 64.1% | 75.7% | **76.7%** |
+| Accuracy@3 | 81.6% | 87.4% | 87.4% |
+| Accuracy@5 | 86.4% | 90.3% | 90.3% |
+| Accuracy@10 | 93.2% | 93.2% | 93.2% |
+| MRR@10 | 0.735 | 0.819 | 0.826 |
+
+Accuracy@10 is unchanged because the reranker only re-orders the same 10 candidates. With 103 questions, one question is about 1 point, so the difference between the two rerankers is within noise, and the better one was picked on this held-out set. Reproduce with:
+
+```bash
+python scripts/rerank_eval.py --model Areeb-02/bge-small-en-MultiplrRankingLoss-Tax-dataset \
+    --reranker BAAI/bge-reranker-base --reranker BAAI/bge-reranker-large \
+    --errors-output wrong_at_1.json
+```
+
+The method and a self-contained Colab version are at the end of the [training notebook](notebooks/Fine_tuning_Embedding_Models.ipynb).
 
 ## 🏗️ Architecture
 

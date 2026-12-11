@@ -17,7 +17,7 @@ def warmup_steps(num_examples: int, batch_size: int, epochs: int, ratio: float) 
     return int(math.ceil(num_examples / batch_size) * epochs * ratio)
 
 
-def train(config: Config) -> dict[str, dict[str, float]]:
+def train(config: Config, callbacks: list | None = None) -> dict[str, dict[str, float]]:
     """Run one experiment and return {"baseline": metrics, "finetuned": metrics}.
 
     The final model is the one from the last step. No checkpoint is selected using the
@@ -74,7 +74,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
     )
     loss = build_loss(config.loss.name, model, guide=guide, params=config.loss.params)
     SentenceTransformerTrainer(
-        model=model, args=args, train_dataset=train_dataset, loss=loss
+        model=model, args=args, train_dataset=train_dataset, loss=loss, callbacks=callbacks
     ).train()
 
     final_dir = run_dir / "model"
