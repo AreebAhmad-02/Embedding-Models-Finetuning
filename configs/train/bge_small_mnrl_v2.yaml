@@ -1,0 +1,22 @@
+# Same data and loss as bge_small_mnrl.yaml with a better-behaved schedule:
+# a larger batch (more in-batch negatives), a normal warm-up, and no duplicate passages in a batch.
+run_name: bge_small_mnrl_v2
+model:
+  name: BAAI/bge-small-en
+data:
+  train_path: data/synthetic/qa_pairs/trained_synthetic_qa_dataset.json
+  train_format: qa_pairs
+  eval:
+    retrieval: data/synthetic/qa_pairs/eval_synthetic_qa_dataset.json
+loss:
+  name: mnrl
+training:
+  epochs: 5
+  batch_size: 32
+  learning_rate: 0.00002
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  batch_sampler: no_duplicates
+  seed: 42
+hub:
+  repo_id: null

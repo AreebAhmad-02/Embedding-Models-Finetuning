@@ -30,6 +30,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
         SentenceTransformerTrainer,
         SentenceTransformerTrainingArguments,
     )
+    from sentence_transformers.training_args import BatchSamplers
     from transformers import set_seed
 
     spec = get_loss_spec(config.loss.name)
@@ -65,6 +66,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
         ),
         fp16=settings.fp16 and use_cuda,
         bf16=settings.bf16 and use_cuda,
+        batch_sampler=BatchSamplers(settings.batch_sampler),
         seed=settings.seed,
         logging_steps=settings.logging_steps,
         save_strategy="no",

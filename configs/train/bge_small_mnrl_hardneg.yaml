@@ -1,0 +1,22 @@
+# Question -> passage -> hard negative triplets. Create the data first:
+#   python scripts/mine_hard_negatives.py --model BAAI/bge-small-en
+run_name: bge_small_mnrl_hardneg
+model:
+  name: BAAI/bge-small-en
+data:
+  train_path: outputs/data/hard_negatives/train_triplets.json
+  train_format: qa_triplets
+  eval:
+    retrieval: data/synthetic/qa_pairs/eval_synthetic_qa_dataset.json
+loss:
+  name: mnrl
+training:
+  epochs: 5
+  batch_size: 32
+  learning_rate: 0.00002
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  batch_sampler: no_duplicates
+  seed: 42
+hub:
+  repo_id: null
