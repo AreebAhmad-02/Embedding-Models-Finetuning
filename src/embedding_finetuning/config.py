@@ -10,7 +10,8 @@ from typing import Any
 
 import yaml
 
-DATA_FORMATS = ("qa_pairs", "scored_pairs")
+DATA_FORMATS = ("qa_pairs", "qa_triplets", "scored_pairs")
+BATCH_SAMPLERS = ("batch_sampler", "no_duplicates")
 EVALUATORS = ("retrieval", "similarity", "mse")
 
 
@@ -46,6 +47,9 @@ class TrainingConfig:
     bf16: bool = False
     seed: int = 42
     logging_steps: int = 10
+    # "no_duplicates" keeps two copies of the same text out of one batch. With several questions
+    # per passage this stops a passage from being used as a negative for its own question.
+    batch_sampler: str = "batch_sampler"
 
 
 @dataclass
@@ -81,6 +85,8 @@ class Config:
             raise ValueError("The mse evaluator needs model.guide_name as its teacher")
         if self.training.epochs < 1 or self.training.batch_size < 1:
             raise ValueError("training.epochs and training.batch_size must be at least 1")
+        if self.training.batch_sampler not in BATCH_SAMPLERS:
+            raise ValueError(f"training.batch_sampler must be one of {BATCH_SAMPLERS}")
         if not 0.0 <= self.training.warmup_ratio <= 1.0:
             raise ValueError("training.warmup_ratio must be between 0 and 1")
 

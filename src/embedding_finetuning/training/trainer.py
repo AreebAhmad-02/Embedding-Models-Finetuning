@@ -17,7 +17,7 @@ def warmup_steps(num_examples: int, batch_size: int, epochs: int, ratio: float) 
     return int(math.ceil(num_examples / batch_size) * epochs * ratio)
 
 
-def train(config: Config) -> dict[str, dict[str, float]]:
+def train(config: Config, callbacks: list | None = None) -> dict[str, dict[str, float]]:
     """Run one experiment and return {"baseline": metrics, "finetuned": metrics}.
 
     The final model is the one from the last step. No checkpoint is selected using the
@@ -30,6 +30,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
         SentenceTransformerTrainer,
         SentenceTransformerTrainingArguments,
     )
+    from sentence_transformers.training_args import BatchSamplers
     from transformers import set_seed
 
     spec = get_loss_spec(config.loss.name)
@@ -65,6 +66,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
         ),
         fp16=settings.fp16 and use_cuda,
         bf16=settings.bf16 and use_cuda,
+        batch_sampler=BatchSamplers(settings.batch_sampler),
         seed=settings.seed,
         logging_steps=settings.logging_steps,
         save_strategy="no",
@@ -72,7 +74,7 @@ def train(config: Config) -> dict[str, dict[str, float]]:
     )
     loss = build_loss(config.loss.name, model, guide=guide, params=config.loss.params)
     SentenceTransformerTrainer(
-        model=model, args=args, train_dataset=train_dataset, loss=loss
+        model=model, args=args, train_dataset=train_dataset, loss=loss, callbacks=callbacks
     ).train()
 
     final_dir = run_dir / "model"
