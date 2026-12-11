@@ -28,6 +28,7 @@ Fine-tuning **BGE-small** with Multiple Negatives Ranking Loss on synthetic ques
 |---|---|---|---|
 | Accuracy@1 (right passage ranked first) | 59.2% | **64.1%** | +4.9 pts |
 | Accuracy@3 | 80.6% | **81.6%** | +1.0 pts |
+| Accuracy@5 | 86.4% | **86.4%** | +0.0 pts |
 | Accuracy@10 | 91.3% | **93.2%** | +1.9 pts |
 | MRR@10 | 0.711 | **0.735** | +0.024 |
 | NDCG@10 | 0.760 | **0.783** | +0.022 |
